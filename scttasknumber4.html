@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Basic To-Do App</title>
+    <style>
+        body { font-family: Arial, sans-serif; background: #f4f4f4; margin: 0; padding: 20px; }
+        .container { max-width: 500px; margin: auto; background: #fff; padding: 20px; border-radius: 8px; }
+        h2 { text-align: center; }
+        ul { list-style: none; padding: 0; }
+        li { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #eee; }
+        .completed { text-decoration: line-through; color: #888; }
+        .task-info { flex: 1; margin-left: 10px; }
+        .actions button { margin-left: 5px; }
+        .date-time { font-size: 0.9em; color: #666; }
+        .edit-input { width: 60%; }
+        .list-select { margin-bottom: 10px; }
+        .add-list { margin-left: 10px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>To-Do App</h2>
+        <div>
+            <select id="listSelect" class="list-select"></select>
+            <input type="text" id="newListName" placeholder="New list name">
+            <button class="add-list" onclick="addList()">Add List</button>
+        </div>
+        <form id="taskForm">
+            <input type="text" id="taskInput" placeholder="Add a new task" required>
+            <input type="datetime-local" id="dateTimeInput">
+            <button type="submit">Add Task</button>
+        </form>
+        <ul id="taskList"></ul>
+    </div>
+    <script>
+        let lists = JSON.parse(localStorage.getItem('todoLists')) || { "Default": [] };
+        let currentList = localStorage.getItem('currentList') || "Default";
+
+        function save() {
+            localStorage.setItem('todoLists', JSON.stringify(lists));
+            localStorage.setItem('currentList', currentList);
+        }
+
+        function renderLists() {
+            const listSelect = document.getElementById('listSelect');
+            listSelect.innerHTML = '';
+            Object.keys(lists).forEach(list => {
+                const option = document.createElement('option');
+                option.value = list;
+                option.textContent = list;
+                if (list === currentList) option.selected = true;
+                listSelect.appendChild(option);
+            });
+        }
+
+        function renderTasks() {
+            const taskList = document.getElementById('taskList');
+            taskList.innerHTML = '';
+            lists[currentList].forEach((task, idx) => {
+                const li = document.createElement('li');
+                if (task.editing) {
+                    li.innerHTML = `
+                        <input class="edit-input" type="text" value="${task.text}">
+                        <input type="datetime-local" value="${task.dateTime || ''}">
+                        <button onclick="saveEdit(${idx})">Save</button>
+                        <button onclick="cancelEdit(${idx})">Cancel</button>
+                    `;
+                } else {
+                    li.innerHTML = `
+                        <input type="checkbox" ${task.completed ? 'checked' : ''} onclick="toggleComplete(${idx})">
+                        <span class="task-info ${task.completed ? 'completed' : ''}">${task.text}
+                            <span class="date-time">${task.dateTime ? ' | ' + new Date(task.dateTime).toLocaleString() : ''}</span>
+                        </span>
+                        <span class="actions">
+                            <button onclick="editTask(${idx})">Edit</button>
+                            <button onclick="deleteTask(${idx})">Delete</button>
+                        </span>
+                    `;
+                }
+                taskList.appendChild(li);
+            });
+        }
+
+        function addTask(e) {
+            e.preventDefault();
+            const text = document.getElementById('taskInput').value.trim();
+            const dateTime = document.getElementById('dateTimeInput').value;
+            if (text) {
+                lists[currentList].push({ text, completed: false, dateTime });
+                save();
+                renderTasks();
+                e.target.reset();
+            }
+        }
+
+        function toggleComplete(idx) {
+            lists[currentList][idx].completed = !lists[currentList][idx].completed;
+            save();
+            renderTasks();
+        }
+
+        function editTask(idx) {
+            lists[currentList][idx].editing = true;
+            renderTasks();
+        }
+
+        function saveEdit(idx) {
+            const li = document.getElementById('taskList').children[idx];
+            const newText = li.querySelector('.edit-input').value.trim();
+            const newDateTime = li.querySelector('input[type="datetime-local"]').value;
+            if (newText) {
+                lists[currentList][idx].text = newText;
+                lists[currentList][idx].dateTime = newDateTime;
+                delete lists[currentList][idx].editing;
+                save();
+                renderTasks();
+            }
+        }
+
+        function cancelEdit(idx) {
+            delete lists[currentList][idx].editing;
+            renderTasks();
+        }
+
+        function deleteTask(idx) {
+            lists[currentList].splice(idx, 1);
+            save();
+            renderTasks();
+        }
+
+        function addList() {
+            const newList = document.getElementById('newListName').value.trim();
+            if (newList && !lists[newList]) {
+                lists[newList] = [];
+                currentList = newList;
+                save();
+                renderLists();
+                renderTasks();
+                document.getElementById('newListName').value = '';
+            }
+        }
+
+        document.getElementById('listSelect').addEventListener('change', function() {
+            currentList = this.value;
+            save();
+            renderTasks();
+        });
+
+        document.getElementById('taskForm').addEventListener('submit', addTask);
+
+        // Initial render
+        renderLists();
+        renderTasks();
+    </script>
+</body>
+</html>
